@@ -28,7 +28,7 @@ class InhospitalService extends PatientService
 {
     public string $situationFields = 'kps,cc,positive,epilepsy,uterectomy,fertility,otherdesc';
 
-    public string $patientFields = 'doctorid,hospitalid,age,gender,idcard,realname,mobile,linkman,linkrel,mobile2,linkman2,linkrel2,mobile3,linkman3,linkrel3,hospcode,hospday,hospseq,hospinitialstate,isalive,recurrence,nextfollowupday,lastfollowupday,followupcount';
+    public string $patientFields = 'doctorid,hospitalid,age,gender,idcard,realname,mobile,linkman,linkrel,mobile2,linkman2,linkrel2,mobile3,linkman3,linkrel3,remark,hospcode,hospday,hospseq,hospinitialstate,isalive,recurrence,nextfollowupday,lastfollowupday,followupcount';
 
     public string $radiotherapyFields = 'ryaction,rysyinterval,rycount,rydoses';
 

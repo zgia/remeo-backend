@@ -26,6 +26,7 @@ class OutpatientUpdatePatientRequest extends RegistryRequest
             'mobile3'  => '',
             'linkman3' => '',
             'linkrel3' => '',
+            'remark'   => '',
         ];
     }
 
@@ -49,6 +50,8 @@ class OutpatientUpdatePatientRequest extends RegistryRequest
             'mobile3'  => ['string'],
             'linkman3' => ['string'],
             'linkrel3' => ['string'],
+            // 备注可以输入更多信息，限制单条不超过 5000 字符，与 TEXT 字段容量匹配。
+            'remark' => ['string', 'max:5000'],
         ];
     }
 }

@@ -66,6 +66,7 @@ class RouteContractTest extends TestCase
             'hospcode'    => $inpatient ? 'ROUTE-102' : '', 'hospinitialstate' => 1,
             'checkcount'  => $inpatient ? 0 : 1, 'followupcount' => $inpatient ? 1 : 0,
             'lastcheckid' => $inpatient ? 0 : $id, 'lastfollowupid' => $inpatient ? $id : 0,
+            'remark'      => '路由患者备注',
         ] + array_fill_keys(['linkman', 'linkrel', 'linkman2', 'linkrel2', 'linkman3', 'linkrel3'], ''));
         DB::table('progress')->insert(['patientid' => $id, 'hospsituation' => 1, 'surgery' => 1]);
         if (! $inpatient) {
@@ -142,8 +143,8 @@ class RouteContractTest extends TestCase
             $cases += [
                 "GET /$module/items"      => [[], ['data.total' => 1, 'data.items.0.patientid' => $id], []],
                 "GET /$module/download"   => [[], [], []],
-                "POST /$module/patient"   => [$patient + ['realname' => '路由更新患者', 'gender' => 1, 'age' => 46, 'mobile' => '13900000101', 'firstday' => '2026-11-14', 'hospday' => '2026-11-14', 'hospcode' => 'ROUTE-UPDATED'], ['data.patientid' => $id], ['patient' => ['id' => $id, 'realname' => '路由更新患者', 'age' => 46]]],
-                "GET /$module/patient"    => [$patient, ['data.patientid' => $id, 'data.realname' => $name], []],
+                "POST /$module/patient"   => [$patient + ['realname' => '路由更新患者', 'gender' => 1, 'age' => 46, 'mobile' => '13900000101', 'firstday' => '2026-11-14', 'hospday' => '2026-11-14', 'hospcode' => 'ROUTE-UPDATED', 'remark' => '路由测试备注'], ['data.patientid' => $id], ['patient' => ['id' => $id, 'realname' => '路由更新患者', 'age' => 46, 'remark' => '路由测试备注']]],
+                "GET /$module/patient"    => [$patient, ['data.patientid' => $id, 'data.realname' => $name, 'data.remark' => '路由患者备注'], []],
                 "DELETE /$module/patient" => [$patient, ['code' => 0], []],
                 "POST /$module/situation" => [$patient + ['comefrom' => $situationType, 'cc' => '更新后的主诉', 'kps' => 90], ['data.patientid' => $id], ['situation' => ['patientid' => $id, 'treatmentid' => 0, 'stype' => $situationType, 'cc' => '更新后的主诉', 'kps' => 90]]],
                 "GET /$module/situation"  => [$patient + ['comefrom' => $situationType], ['data.cc' => '路由测试主诉', 'data.kps' => 100], []],

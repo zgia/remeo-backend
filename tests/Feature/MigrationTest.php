@@ -259,8 +259,12 @@ class MigrationTest extends TestCase
         $this->getJson('/outpatient/items?hospitalid=-1')->assertOk()->assertJsonPath('data.total', 1)->assertJsonPath('data.items.0.realname', '本院患者');
         $this->getJson('/outpatient/patient?patientid=2')->assertStatus(404);
         $this->getJson('/doctor/items')->assertStatus(403);
-        $this->postJson('/outpatient/patient', ['realname' => '新增测试患者', 'gender' => 1, 'age' => 40, 'mobile' => '13900000000', 'firstday' => '2026-11-14'])->assertOk()->assertJsonPath('code', 0);
-        $this->assertDatabaseHas('patient', ['realname' => '新增测试患者', 'hospitalid' => 1]);
+        $this->postJson('/outpatient/patient', ['realname' => '新增测试患者', 'gender' => 1, 'age' => 40, 'mobile' => '13900000000', 'firstday' => '2026-11-14', 'remark' => "多行备注\n第二行"])->assertOk()->assertJsonPath('code', 0);
+        $this->assertDatabaseHas('patient', ['realname' => '新增测试患者', 'hospitalid' => 1, 'remark' => "多行备注\n第二行"]);
+        // 未填写备注时与其它文本字段一致保存为空字符串，详情接口原样返回。
+        $noremark = $this->postJson('/outpatient/patient', ['realname' => '无备注患者', 'gender' => 2, 'age' => 30, 'mobile' => '13900000001', 'firstday' => '2026-11-14'])->assertOk();
+        $this->assertDatabaseHas('patient', ['realname' => '无备注患者', 'remark' => '']);
+        $this->getJson('/outpatient/patient?patientid='.$noremark->json('data.patientid'))->assertOk()->assertJsonPath('data.remark', '');
     }
 
     public function test_exports_handle_missing_optional_records_and_null_dates(): void

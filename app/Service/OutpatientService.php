@@ -23,7 +23,7 @@ class OutpatientService extends PatientService
 {
     public string $situationFields = 'kps,cc,positive,uterinefibroids,menopause,pastmedicalhistory,otherdesc';
 
-    public string $patientFields = 'doctorid,hospitalid,age,gender,idcard,realname,mobile,linkman,linkrel,mobile2,linkman2,linkrel2,mobile3,linkman3,linkrel3,firstday,isalive,nextcheckday,lastcheckday,checkcount,hospcode,hospinitialstate,recurrence';
+    public string $patientFields = 'doctorid,hospitalid,age,gender,idcard,realname,mobile,linkman,linkrel,mobile2,linkman2,linkrel2,mobile3,linkman3,linkrel3,remark,firstday,isalive,nextcheckday,lastcheckday,checkcount,hospcode,hospinitialstate,recurrence';
 
     /**
      * @var string 删除标记

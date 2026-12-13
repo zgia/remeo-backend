@@ -94,6 +94,7 @@ php artisan remeo:smoke --strict   # 边界探测组的发现也计为失败
 - GET 参数走 query；POST/DELETE 支持表单体；上传使用 multipart/form-data。
 - 影像上传只接收 JPG/PNG，最大 10 MiB。
 - 患者查询保留软删除作用域、医院范围及原门诊/住院删除标记。
+- 患者基本信息含备注 `remark`（TEXT，可多行，最长 5000 字符）：门诊、住院新增与编辑接口均可提交，缺省保存为空字符串；`GET /outpatient/patient`、`GET /inhospital/patient` 及首页接口原样返回。
 - 导出使用 Laravel 文件响应；患者详情导出复用已授权的患者上下文。
 - 空病历、缺失可选字典字段、无首诊/随访记录和空日期均做兼容处理。
 
