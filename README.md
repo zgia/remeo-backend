@@ -107,6 +107,7 @@ php artisan remeo:smoke --strict   # 边界探测组的发现也计为失败
 ### 参数校验
 
 - 表单使用 FormRequest 的 `rules()`、`validated()`；`RegistryRequest` 负责数据表的字段缺省值。错误的嵌套结构返回 422，不会被默认值覆盖。
+- 门诊首诊和住院术前的 `POST /outpatient/video`、`POST /inhospital/video` 接受 0–65535 的整数尺寸（mm）。空的数字选项及尺寸按 0 保存，空影像日期按 NULL 保存。校验失败返回 HTTP 422，`data.errors` 按字段提供中文提示。
 - 门诊复查和住院随访的 `video.cemrilength/cemriwidth/cemrithick`、`video.t2flairlength/t2flairwidth/t2flairthick` 与数据库 `SMALLINT UNSIGNED` 一致：接受 0–65535 的整数及整数字符串；缺省、null 和空字符串存为 0。负数、小数、越界、布尔值和非法结构返回 422。可选影像日期 `video.videoday` 的缺省、null 和空字符串保存为 NULL，非空值必须是有效的 `Y-m-d` 日期。
 - 门诊、住院列表通过 `PatientListRequest` 校验 `realname`、`hospitalid`、页码 `p` 和排序参数。`sort` 可选 `id/realname/age/gender/firstday/hospday/hospcode/hospseq/checkcount/followupcount/lastcheckday/nextcheckday/lastfollowupday/nextfollowupday/created_at/updated_at`；`order` 接受 `ascending/descending/asc/desc/ASC/DESC`。非法参数返回 HTTP 422。
 - 分页返回 `total/items`，不切换前端响应格式。

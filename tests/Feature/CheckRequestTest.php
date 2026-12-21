@@ -42,6 +42,37 @@ class CheckRequestTest extends TestCase
         ])->assertOk()->json('data.patientid');
     }
 
+    public function test_preoperative_video_accepts_zero_thickness_and_empty_hidden_fields(): void
+    {
+        $id    = $this->createPatient('inhospital');
+        $video = [
+            'patientid'     => $id, 'vtype' => 'b', 'videoday' => '2026-12-20',
+            'sequence'      => '1', 'lesioncount' => '12', 'lesionposition' => '20', 'lesionpart' => '25,27,28', 'sinus' => '1',
+            'cemrilength'   => '12', 'cemriwidth' => '13', 'cemrithick' => '15',
+            't2flairlength' => '15', 't2flairwidth' => '18', 't2flairthick' => '30',
+        ];
+        $this->post('/inhospital/video', $video)->assertOk();
+        $this->post('/inhospital/video', [
+            'ct'         => '', 'ctcalc' => '', 'videostatus' => '',
+            'cemrithick' => '0', 't2flairthick' => '0',
+            'cemrivol'   => '1170', 't2flairvol' => '4050', 'edemavol' => '2880',
+        ] + $video)->assertOk()->assertJsonPath('code', 0);
+        $this->assertDatabaseHas('video', ['patientid' => $id, 'ct' => 0, 'ctcalc' => 0, 'videostatus' => 0]);
+        $this->getJson('/inhospital/video?patientid='.$id.'&vtype=b')->assertOk()
+            ->assertJsonPath('data.cemrithick', 0)->assertJsonPath('data.t2flairthick', 0)
+            ->assertJsonPath('data.cemrivol', 0)->assertJsonPath('data.t2flairvol', 0)->assertJsonPath('data.edemavol', 0);
+    }
+
+    public function test_preoperative_video_reports_invalid_dimensions_by_name(): void
+    {
+        $this->post('/inhospital/video', [
+            'patientid'  => $this->createPatient('inhospital'), 'vtype' => 'b', 'videoday' => '2026-12-20',
+            'cemrithick' => '1.5', 't2flairwidth' => '-1', 'cemrilength' => '65536',
+        ])->assertStatus(422)->assertJsonValidationErrors(['cemrithick', 't2flairwidth', 'cemrilength'], 'data.errors')
+            ->assertJsonPath('data.errors.cemrithick.0', 'T1+C 厚度必须是整数。');
+        $this->assertDatabaseCount('video', 0);
+    }
+
     #[DataProvider('modules')]
     public function test_create_and_update_accept_empty_dimensions_and_integer_form_values(string $module, string $action): void
     {
