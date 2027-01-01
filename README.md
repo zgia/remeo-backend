@@ -2,6 +2,8 @@
 
 独立 Laravel 13.42 项目，要求 PHP 8.5。前端位于相邻 `remeo-frontend`。
 
+生产环境参见[推送标签自动部署](#推送标签自动部署)，包含前后端共用的服务器配置。
+
 查询、事务、路由、认证、Hash、会话、CSRF、HTTP 客户端、日志和请求校验均使用 Laravel 原生能力；业务接口保留原有的数组返回结构，不以 Eloquent 实体替换响应格式。
 
 ## 本地运行
@@ -35,6 +37,109 @@ php artisan remeo:smoke --strict   # 边界探测组的发现也计为失败
 ```
 
 默认使用账号 3（`SUPER_USERS` 中的开发账号），可用 `--user` 指定；production 环境默认拒绝执行，需要显式 `--force`。
+
+## 推送标签自动部署
+
+前后端各自发布。在某个仓库推送 `v1.6.0` 这样的三段式正式标签，只更新该仓库对应的目录。两个仓库可以用不同的版本号。随版本联动的接口改动建议先发布向后兼容的后端，确认成功后再发布前端。
+
+| 仓库 | GitHub Actions | 服务器操作 |
+| --- | --- | --- |
+| [remeo-backend](.github/workflows/release.yml) | PHP 8.5 安装锁定依赖，执行 SQLite 测试并发布 Release | `/data/wwwroot/remeo` 拉取标签，核对通过测试的提交，切换到该提交，安装生产依赖，重建配置和路由缓存 |
+| [remeo-frontend](https://github.com/zgia/remeo-frontend) | 类型检查、Vite 构建，发布 `dist-<tag>.tar.gz` | 下载并核对 SHA-256，将压缩包内容同步至 `/data/wwwroot/remeo.cn/`，最后替换 `index.html` |
+
+推送 `v1.5`、`v1.6.0-rc.1` 等标签只发布 Release。两个部署 Secret 都为空时也只发布 Release，正式版本只配置一个 Secret 会报错。请限制两个仓库正式标签的创建、修改和删除权限，避免重复使用标签。
+
+### 服务器一次性配置
+
+适用于已运行的 Linux + systemd + Nginx 站点。保持前端根目录、后端 `public/`、`/api/` 和 `/file/` 原有转发配置。前端目录只提供静态文件，禁止执行 PHP 等服务器脚本。无需在前端目录克隆源码或安装 Node.js。
+
+1. 用日常部署的非 root 账号登录，确认有两个目录的写权限。后端目录须为本仓库的 Git 工作区，`origin` 支持无交互拉取，已跟踪文件无本地改动。确认生产 `.env`、`storage/`、`public/file/`、`bootstrap/cache/` 的配置和权限，并备份现有站点及数据库。部署脚本不会清空这些目录。
+2. 准备 Bash、Git、PHP 8.5 CLI 及项目扩展、Composer、GitHub CLI、GNU tar、sha256sum、rsync 和 [adnanh/webhook](https://github.com/adnanh/webhook) 2.8.2。用部署账号确认 `gh auth status` 正常、可读取前端仓库 Release。服务不加载登录 shell，检查 `command -v webhook` 是否为 `/usr/bin/webhook`。
+3. 两个仓库的工作流合并后，从后端仓库提取[服务器脚本](scripts/webhook)。下面的安装步骤不切换当前线上代码。脚本安装在站点外，后续修改这些脚本或服务模板时需重新安装并重启服务。
+
+```bash
+cd /data/wwwroot/remeo
+git fetch origin master
+config=$(mktemp -d)
+git archive FETCH_HEAD scripts/webhook | tar -x -C "$config"
+cd "$config/scripts/webhook"
+sudo install -d -m 755 /etc/remeo
+sudo install -m 644 hooks.yaml nginx.conf /etc/remeo/
+sudo install -m 755 deploy.php deploy-backend.sh deploy-frontend.sh /etc/remeo/
+sudo install -m 644 remeo-webhook@.service /etc/systemd/system/
+sudo touch /etc/remeo/webhook.env
+sudo chmod 600 /etc/remeo/webhook.env
+sudoedit /etc/remeo/webhook.env
+```
+
+分别运行两次 `openssl rand -hex 32`，将两个不同的值写入环境文件，密钥不要放入仓库或 URL。若 PHP、Composer 等不在默认路径，可在同一文件添加完整的 `PATH`。
+
+```ini
+BACKEND_DEPLOY_SECRET=替换为后端密钥
+FRONTEND_DEPLOY_SECRET=替换为前端密钥
+RUN_MIGRATIONS=0
+```
+
+**默认不执行数据库迁移。** 如果新版本依赖新增字段，发布前先安排相应迁移，或确认目标数据库、备份及迁移内容后设置 `RUN_MIGRATIONS=1` 并重启服务。开启后每次后端部署都会执行 `php artisan migrate --force`。
+
+以下命令中的 `$USER` 应为部署账号。如果当前通过 root 登录，请先切换到有相应权限的部署账号，或将服务名中的 `$USER` 明确替换为该账号名。
+
+```bash
+sudo systemctl daemon-reload
+sudo systemctl enable --now "remeo-webhook@$USER.service"
+sudo systemctl status "remeo-webhook@$USER.service"
+```
+
+### 生产 Nginx 配置
+
+编辑 `/etc/nginx/sites-enabled/remeo.conf`，在 `listen 443 ssl;` 所在的 `server` 中找到前端 `root`，在其下方新增一行 `include`。保留原有的 `include ext_config;`、`location /`、`/api/` 和 `/file/`，80 和 6789 两个 `server` 均无需修改。
+
+```nginx
+root /data/wwwroot/remeo.cn/;
+include /etc/remeo/nginx.conf;
+```
+
+[nginx.conf](scripts/webhook/nginx.conf) 精确匹配两个回调地址，直接转发到 `127.0.0.1:9002`。这里的 `proxy_pass` 末尾不加斜杠，确保 Webhook 收到完整路径。若端口冲突，同步调整服务和两处代理。使用 `https://remeo.cn`，避免 HTTP 或 `www` 重定向。
+
+检查配置并重载，确认两次无签名 POST 均返回 403。如果返回 200 和首页 HTML，检查是否在正确的 HTTPS 站点引入了配置。若返回 502，检查 Webhook 服务和端口。
+
+```bash
+sudo nginx -t && sudo systemctl reload nginx
+for target in backend frontend; do
+  curl -i -H 'Content-Type: application/json' -d '{}' "https://remeo.cn/hooks/remeo-$target"
+done
+```
+
+### GitHub 配置与发布
+
+分别在两个仓库的 **Settings → Secrets and variables → Actions** 添加以下 Repository secrets。使用直达的 HTTPS 地址，密钥只填值。Actions 在 Release 发布成功后发送带 HMAC-SHA256 签名的 POST，无需在 GitHub 的 Webhooks 页面添加回调。
+
+| 仓库 | `DEPLOY_URL` | `DEPLOY_SECRET` |
+| --- | --- | --- |
+| remeo-backend | `https://remeo.cn/hooks/remeo-backend` | `BACKEND_DEPLOY_SECRET` 的值 |
+| remeo-frontend | `https://remeo.cn/hooks/remeo-frontend` | `FRONTEND_DEPLOY_SECRET` 的值 |
+
+在要发布的仓库确认 HEAD 已包含工作流及本次改动，再选一个未使用的版本号。
+
+```bash
+git fetch origin --tags
+git tag --list 'v*' --sort=-v:refname
+git tag v1.6.0
+git push origin refs/tags/v1.6.0
+```
+
+Actions 摘要显示 `Deployed backend v1.6.0` 或 `Deployed frontend v1.6.0` 表示对应脚本成功退出。发布后检查站点首页、登录和后端健康检查。前端保留旧哈希资源供已打开的页面使用，按磁盘使用情况定期清理过期资源。
+
+### 排障与恢复
+
+- 前后端分别加锁。单个仓库只接受与服务器时间相差 5 分钟内、时间戳递增的请求。保持服务器时钟同步，等上一个版本完成再发布同一仓库的新版本。
+- Actions 最长等待 10 分钟。超时后服务端可能仍在执行，先检查 `sudo journalctl -u "remeo-webhook@$USER.service" -n 50` 和 `sudo tail -n 100 /var/lib/remeo-webhook/{backend,frontend}.log`。更新环境文件后执行 `sudo systemctl restart "remeo-webhook@$USER.service"`。
+- 后端原地切换提交，安装依赖或缓存失败可能留下部分更新。排除故障后可在 Actions 选择 **Re-run failed jobs**。需要恢复上一版本时，先确认数据库兼容，再重新运行上一版本的部署作业或手动执行下列命令。替换占位值，使用已核对的提交和附件摘要。手动执行时不要同时触发自动部署。
+
+```bash
+/etc/remeo/deploy-backend.sh v1.6.0 '提交的完整40位SHA'
+/etc/remeo/deploy-frontend.sh v1.6.0 '压缩包的64位SHA256'
+```
 
 ## 架构
 

@@ -1,0 +1,17 @@
+[Unit]
+Description=Remeo deployment webhook
+After=network.target
+
+[Service]
+User=%i
+WorkingDirectory=/etc/remeo
+EnvironmentFile=/etc/remeo/webhook.env
+StateDirectory=remeo-webhook
+StateDirectoryMode=0700
+ExecStart=/usr/bin/webhook -ip 127.0.0.1 -port 9002 -template -hooks /etc/remeo/hooks.yaml
+Restart=on-failure
+NoNewPrivileges=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,35 @@
+- id: remeo-backend
+  http-methods: [POST]
+  execute-command: /etc/remeo/deploy.php
+  include-command-output-in-response: true
+  trigger-rule-mismatch-http-response-code: 403
+  trigger-rule:
+    match:
+      type: payload-hmac-sha256
+      secret: {{ getenv "BACKEND_DEPLOY_SECRET" | printf "%q" }}
+      parameter:
+        source: header
+        name: X-Hub-Signature-256
+  pass-arguments-to-command:
+    - {source: string, name: backend}
+    - {source: payload, name: tag}
+    - {source: payload, name: timestamp}
+    - {source: payload, name: digest}
+
+- id: remeo-frontend
+  http-methods: [POST]
+  execute-command: /etc/remeo/deploy.php
+  include-command-output-in-response: true
+  trigger-rule-mismatch-http-response-code: 403
+  trigger-rule:
+    match:
+      type: payload-hmac-sha256
+      secret: {{ getenv "FRONTEND_DEPLOY_SECRET" | printf "%q" }}
+      parameter:
+        source: header
+        name: X-Hub-Signature-256
+  pass-arguments-to-command:
+    - {source: string, name: frontend}
+    - {source: payload, name: tag}
+    - {source: payload, name: timestamp}
+    - {source: payload, name: digest}
